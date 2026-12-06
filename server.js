@@ -1,16 +1,11 @@
 
 import express from "express";
-import OpenAI from "openai";
 
 const app = express();
 app.use(express.json());
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
-
 app.get("/", (req, res) => {
-  res.send("Hey Darling AI Backend is Running!");
+  res.send("Hey Darling AI Gemini Backend is Running!");
 });
 
 app.post("/chat", async (req, res) => {
@@ -23,14 +18,45 @@ app.post("/chat", async (req, res) => {
       });
     }
 
-    const response = await openai.responses.create({
-      model: "gpt-4.1-mini",
-      input: message
-    });
+    const apiKey = process.env.GEMINI_API_KEY;
 
-    res.json({
-      reply: response.output_text
-    });
+    if (!apiKey) {
+      return res.status(500).json({
+        error: "Gemini API key is missing"
+      });
+    }
+
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{ text: message }]
+          }]
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Gemini API error:", data);
+      return res.status(response.status).json({
+        error: data.error?.message || "Gemini request failed"
+      });
+    }
+
+    const reply =
+      data.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || "")
+        .join("") || "No reply received";
+
+    res.json({ reply });
 
   } catch (error) {
     console.error(error);
@@ -43,5 +69,6 @@ app.post("/chat", async (req, res) => {
 const PORT = process.env.PORT || 10000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log("Hey Darling AI server running");
+  console.log("Hey Darling AI Gemini server running");
 });
+
